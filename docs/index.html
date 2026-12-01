@@ -1,125 +1,92 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>لوحة تحكم أكواد QUREO</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>QUREO // COMMAND CENTER</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
-    * { box-sizing: border-box; font-family: system-ui, sans-serif; }
-    body { margin: 0; background: #0d1117; color: #e6edf3; padding: 16px; }
-    .container { max-width: 850px; margin: auto; }
-    .card { background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 18px; margin-bottom: 16px; }
-    h2, h3 { margin-top: 0; color: #58a6ff; }
-    input, button { padding: 10px 12px; border-radius: 8px; border: 1px solid #30363d; font-size: 15px; }
-    input { background: #0d1117; color: #fff; width: 100%; margin-bottom: 10px; }
-    button { background: #238636; color: #fff; border: none; cursor: pointer; font-weight: bold; }
-    .btn-blue { background: #1f6feb; }
-    .btn-warn { background: #9e6a03; }
-    .btn-red { background: #da3633; }
-    .btn-sm { padding: 6px 10px; font-size: 13px; margin: 2px; }
-    .row { display: flex; gap: 10px; flex-wrap: wrap; }
-    .row > * { flex: 1; min-width: 140px; }
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
-    th, td { border-bottom: 1px solid #30363d; padding: 10px 6px; text-align: center; }
-    .badge { padding: 3px 8px; border-radius: 6px; font-size: 12px; font-weight: bold; }
-    .on { background: #1a472a; color: #3fb950; }
-    .off { background: #490202; color: #f85149; }
-    .hidden { display: none; }
-    .code-txt { font-family: monospace; font-size: 15px; color: #ffd700; font-weight: bold; cursor: pointer; }
+    :root { --bg:#050505; --surface:#0c0c0c; --border:#1f1f1f; --text:#e5e5e5; --muted:#737373; --accent:#00ff88; --cyan:#00d4ff; --danger:#ff3b3b; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { background:var(--bg); color:var(--text); font-family:'Cairo',sans-serif; min-height:100vh; }
+    .mono { font-family:'JetBrains Mono',monospace; }
+    header { border-bottom:1px solid var(--border); padding:14px 24px; display:flex; justify-content:space-between; align-items:center; background:var(--surface); }
+    .brand { display:flex; align-items:center; gap:10px; font-weight:700; }
+    .pulse { width:8px; height:8px; background:var(--accent); border-radius:50%; box-shadow:0 0 8px var(--accent); }
+    .status-badge { font-size:12px; padding:4px 10px; border:1px solid var(--border); color:var(--accent); }
+    main { padding:24px; max-width:1200px; margin:0 auto; display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+    .card { background:var(--surface); border:1px solid var(--border); padding:20px; }
+    .card-label { font-size:12px; color:var(--muted); margin-bottom:8px; }
+    .card-value { font-size:26px; font-weight:700; }
+    .control-panel { grid-column:span 2; }
+    .control-row { display:flex; justify-content:space-between; align-items:center; padding:16px 0; border-bottom:1px solid var(--border); gap:12px; }
+    .control-row:last-child { border-bottom:none; }
+    .input-group { display:flex; gap:10px; margin-top:10px; width:100%; }
+    input[type="text"] { flex:1; background:var(--bg); border:1px solid var(--border); color:var(--text); padding:10px; font-family:'Cairo',sans-serif; }
+    input[type="color"] { width:48px; height:40px; background:var(--bg); border:1px solid var(--border); cursor:pointer; }
+    button { background:var(--text); color:var(--bg); border:none; padding:10px 18px; font-family:'Cairo',sans-serif; font-weight:700; cursor:pointer; }
+    button:hover { background:var(--accent); }
+    button.danger-btn { background:transparent; color:var(--danger); border:1px solid var(--danger); }
+    button.danger-btn:hover { background:var(--danger); color:#fff; }
+    .terminal { grid-column:span 1; display:flex; flex-direction:column; height:360px; }
+    .terminal-logs { flex:1; overflow-y:auto; font-size:12px; line-height:1.8; color:var(--muted); margin-top:10px; padding-top:10px; border-top:1px solid var(--border); direction:ltr; text-align:left; }
+    .log-ok { color:var(--accent); } .log-info { color:var(--cyan); } .log-warn { color:var(--danger); }
+    @media (max-width:768px) { main { grid-template-columns:1fr; } .control-panel,.terminal { grid-column:span 1; } }
   </style>
 </head>
 <body>
-<div class="container">
-  <div id="loginBox" class="card">
-    <h2>تسجيل دخول الأدمن</h2>
-    <input type="password" id="adminPass" placeholder="كلمة المرور" />
-    <button onclick="login()" style="width:100%">دخول</button>
-    <p id="loginErr" style="color:#f85149; margin-bottom:0;"></p>
-  </div>
-  <div id="panel" class="hidden">
-    <div class="card">
-      <h3>إنشاء كود جديد</h3>
-      <div class="row">
-        <input type="text" id="newCode" placeholder="الكود (سيبه فاضي للتوليد التلقائي)" />
-        <input type="number" id="newUses" value="6" min="1" placeholder="عدد الاستخدامات" />
+  <header>
+    <div class="brand mono"><div class="pulse"></div><span>QUREO // COMMAND_CENTER</span></div>
+    <div class="status-badge mono" id="db-status">CONNECTING...</div>
+  </header>
+  <main>
+    <div class="card"><div class="card-label">أكواد التفعيل</div><div class="card-value mono" id="codes-count">--</div></div>
+    <div class="card"><div class="card-label">حالة التطبيق</div><div class="card-value mono" id="app-mode" style="color:var(--accent);">--</div></div>
+    <div class="card"><div class="card-label">لون التصميم</div><div class="card-value mono" id="current-color" style="color:var(--cyan);">--</div></div>
+    <div class="card control-panel">
+      <div class="card-label mono">REMOTE_CONFIG // التحكم المباشر</div>
+      <div class="control-row">
+        <div><strong>وضع الصيانة (Maintenance)</strong></div>
+        <button class="danger-btn" onclick="toggleMaintenance()">تبديل الحالة</button>
       </div>
-      <div class="row">
-        <button class="btn-blue" onclick="genRandom()">توليد عشوائي</button>
-        <button onclick="createCode()">حفظ الكود</button>
+      <div class="control-row">
+        <div><strong>لون التطبيق (Theme Color)</strong></div>
+        <div style="display:flex;gap:10px;"><input type="color" id="color-picker" value="#00ff88"><button onclick="updateColor()">تطبيق</button></div>
+      </div>
+      <div class="control-row" style="display:block;">
+        <strong>رسالة / إشعار عام</strong>
+        <div class="input-group"><input type="text" id="banner-input" placeholder="اكتب الرسالة..."><button onclick="updateBanner()">إرسال</button></div>
       </div>
     </div>
-    <div class="card" style="overflow-x:auto;">
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <h3 style="margin:0;">الأكواد</h3>
-        <button class="btn-blue btn-sm" onclick="loadCodes()">تحديث ↻</button>
-      </div>
-      <table>
-        <thead><tr><th>الكود</th><th>الاستخدام</th><th>الجهاز</th><th>الحالة</th><th>تحكم</th></tr></thead>
-        <tbody id="codesBody"></tbody>
-      </table>
+    <div class="card terminal">
+      <div class="card-label mono">LIVE_LOGS // REALTIME</div>
+      <div class="terminal-logs mono" id="logs"><div>[SYS] Booting...</div></div>
     </div>
-  </div>
-</div>
-<script>
-  const SUPABASE_URL = "https://oagmpcytfstupyptdmsa.supabase.co";
-  const SUPABASE_KEY = "sb_publishable_yEmDAPk0NZmPi-ZJCDik4w_4EddybsH";
-  let PASS = "";
-  async function rpc(payload) {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_manage_codes`, {
-      method: "POST",
-      headers: { "apikey": SUPABASE_KEY, "Content-Type": "application/json" },
-      body: JSON.stringify({ p_password: PASS, ...payload })
-    });
-    return await res.json();
-  }
-  async function login() {
-    PASS = document.getElementById("adminPass").value.trim();
-    const res = await rpc({ p_action: "list" });
-    if (!res.ok) { document.getElementById("loginErr").innerText = res.error || "خطأ"; return; }
-    document.getElementById("loginBox").classList.add("hidden");
-    document.getElementById("panel").classList.remove("hidden");
-    renderTable(res.data);
-  }
-  async function loadCodes() { const res = await rpc({ p_action: "list" }); if (res.ok) renderTable(res.data); }
-  function genRandom() {
-    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    let s = "QR-";
-    for (let i = 0; i < 6; i++) s += chars[Math.floor(Math.random() * chars.length)];
-    document.getElementById("newCode").value = s;
-  }
-  async function createCode() {
-    let code = document.getElementById("newCode").value.trim();
-    if (!code) { genRandom(); code = document.getElementById("newCode").value; }
-    const uses = parseInt(document.getElementById("newUses").value) || 1;
-    const res = await rpc({ p_action: "create", p_code: code, p_max_uses: uses });
-    if (res.ok) { document.getElementById("newCode").value = ""; loadCodes(); }
-    else alert(res.error || "خطأ");
-  }
-  async function toggleCode(code, cur) { await rpc({ p_action: "toggle", p_code: code, p_is_active: !cur }); loadCodes(); }
-  async function addUses(code) {
-    const n = parseInt(prompt("تزود كام استخدام؟", "5"));
-    if (!n || n < 1) return;
-    await rpc({ p_action: "add_uses", p_code: code, p_max_uses: n }); loadCodes();
-  }
-  async function resetDevice(code) { if (confirm("فك ربط الجهاز؟")) { await rpc({ p_action: "reset_device", p_code: code }); loadCodes(); } }
-  async function delCode(code) { if (confirm("حذف الكود؟")) { await rpc({ p_action: "delete", p_code: code }); loadCodes(); } }
-  function renderTable(list) {
-    const tb = document.getElementById("codesBody");
-    if (!list || !list.length) { tb.innerHTML = `<tr><td colspan="5">مفيش أكواد لسه</td></tr>`; return; }
-    tb.innerHTML = list.map(c => `
-      <tr>
-        <td class="code-txt" onclick="navigator.clipboard.writeText('${c.code}')">${c.code}</td>
-        <td>${c.used_count} / ${c.max_uses}</td>
-        <td>${c.device_id ? "مربوط 📱" : "متاح"}</td>
-        <td><span class="badge ${c.is_active ? 'on' : 'off'}">${c.is_active ? 'شغال' : 'موقوف'}</span></td>
-        <td>
-          <button class="btn-sm btn-blue" onclick="addUses('${c.code}')">+رصيد</button>
-          <button class="btn-sm btn-warn" onclick="resetDevice('${c.code}')">فك جهاز</button>
-          <button class="btn-sm ${c.is_active ? 'btn-warn' : ''}" onclick="toggleCode('${c.code}', ${c.is_active})">${c.is_active ? 'إيقاف' : 'تشغيل'}</button>
-          <button class="btn-sm btn-red" onclick="delCode('${c.code}')">حذف</button>
-        </td>
-      </tr>`).join("");
-  }
-</script>
+  </main>
+  <script>
+    const db = window.supabase.createClient('https://oagmpcytfstupyptdmsa.supabase.co', 'sb_publishable_yEmDAPk0NZmPi-ZJCDik4w_4EddybsH');
+    const logsEl = document.getElementById('logs'), statusEl = document.getElementById('db-status');
+    let currentMaintenance = false;
+    function addLog(m, t='info') { const tm = new Date().toLocaleTimeString('en-US',{hour12:false}); logsEl.innerHTML += `<div class="log-${t}">[${tm}] ${m}</div>`; logsEl.scrollTop = logsEl.scrollHeight; }
+    async function init() {
+      const { data, error } = await db.from('app_config').select('*').eq('id', 1).single();
+      if (error) { statusEl.textContent='DB ERROR'; addLog(error.message,'warn'); return; }
+      statusEl.textContent='SUPABASE: ONLINE'; renderConfig(data); addLog('Connected.','ok');
+      const { count } = await db.from('access_codes').select('*', { count:'exact', head:true });
+      document.getElementById('codes-count').textContent = count ?? 0;
+      db.channel('cfg').on('postgres_changes',{event:'UPDATE',schema:'public',table:'app_config'}, p => { renderConfig(p.new); addLog('Synced!','ok'); }).subscribe();
+    }
+    function renderConfig(c) {
+      currentMaintenance = c.maintenance_mode;
+      const m = document.getElementById('app-mode'); m.textContent = c.maintenance_mode ? 'MAINTENANCE' : 'LIVE'; m.style.color = c.maintenance_mode ? 'var(--danger)' : 'var(--accent)';
+      document.getElementById('current-color').textContent = c.theme_color; document.getElementById('current-color').style.color = c.theme_color;
+      document.getElementById('color-picker').value = c.theme_color; document.getElementById('banner-input').value = c.banner_text || '';
+    }
+    async function toggleMaintenance() { const { error } = await db.from('app_config').update({ maintenance_mode: !currentMaintenance }).eq('id', 1); addLog(error ? error.message : 'Mode updated', error ? 'warn' : 'ok'); }
+    async function updateColor() { const c = document.getElementById('color-picker').value; const { error } = await db.from('app_config').update({ theme_color: c }).eq('id', 1); addLog(error ? error.message : 'Color: '+c, error ? 'warn' : 'info'); }
+    async function updateBanner() { const b = document.getElementById('banner-input').value.trim(); const { error } = await db.from('app_config').update({ banner_text: b }).eq('id', 1); addLog(error ? error.message : 'Banner sent', error ? 'warn' : 'info'); }
+    init();
+  </script>
 </body>
 </html>
