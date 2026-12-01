@@ -1,4 +1,34 @@
 import json
+import os, tempfile
+def _store_path():
+    base = os.environ.get("FLET_APP_STORAGE_DATA") or os.path.expanduser("~") or tempfile.gettempdir()
+    return os.path.join(base, "qureo_storage.json")
+
+def _store_get(key, default=None):
+    try:
+        with open(_store_path(), "r", encoding="utf-8") as f:
+            return json.load(f).get(key, default)
+    except Exception:
+        return default
+
+def _store_set(key, val):
+    try:
+        path = _store_path()
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except Exception:
+            data = {}
+        data[key] = val
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(data, f)
+    except Exception:
+        pass
+
+def _border_all(w, c):
+    return (ft.Border.all if hasattr(ft, "Border") else ft.border.all)(w, c)
+
 import threading
 import time
 import uuid
@@ -489,12 +519,12 @@ def main(page: ft.Page):
     cfg = fetch_app_config()
     accent = cfg.get("theme_color") or "#00ff88"
 
-    device_id = page.client_storage.get("device_id")
+    device_id = _store_get("device_id")
     if not device_id:
         device_id = str(uuid.uuid4())
-        page.client_storage.set("device_id", device_id)
+        _store_set("device_id", device_id)
 
-    saved_code = page.client_storage.get("access_code") or ""
+    saved_code = _store_get("access_code") or ""
 
     # شريط الإشعارات القادم من موقع المطور
     banner_text_ctrl = ft.Text(cfg.get("banner_text") or "", color="#ffffff", size=13, weight=ft.FontWeight.BOLD, text_align=ft.TextAlign.CENTER)
@@ -503,10 +533,10 @@ def main(page: ft.Page):
         padding=12,
         border_radius=14,
         bgcolor="#111827",
-        border=ft.border.all(1.5, accent),
+        border=_border_all(1.5, accent),
         shadow=ft.BoxShadow(blur_radius=18, spread_radius=1, color=accent, offset=ft.Offset(0, 4)),
         visible=bool((cfg.get("banner_text") or "").strip()),
-        alignment=ft.alignment.center,
+        alignment=ft.Alignment(0, 0),
     )
 
     title_text = ft.Text("QUREO EG", size=30, weight=ft.FontWeight.W_900, color=accent)
@@ -550,7 +580,7 @@ def main(page: ft.Page):
             page.update()
             return
 
-        page.client_storage.set("access_code", code)
+        _store_set("access_code", code)
 
         try:
             status_text.value = "جاري التحقق من الكود..."
@@ -642,11 +672,11 @@ def main(page: ft.Page):
         padding=22,
         border_radius=24,
         gradient=ft.LinearGradient(
-            begin=ft.alignment.top_left,
-            end=ft.alignment.bottom_right,
+            begin=ft.Alignment(-1, -1),
+            end=ft.Alignment(1, 1),
             colors=["#1e293b", "#0f172a"],
         ),
-        border=ft.border.all(1.5, accent),
+        border=_border_all(1.5, accent),
         shadow=ft.BoxShadow(
             blur_radius=28,
             spread_radius=2,
@@ -660,7 +690,7 @@ def main(page: ft.Page):
         padding=16,
         border_radius=18,
         bgcolor="#0f172a",
-        border=ft.border.all(1, "#1e293b"),
+        border=_border_all(1, "#1e293b"),
         shadow=ft.BoxShadow(blur_radius=16, color="#000000", offset=ft.Offset(0, 8)),
     )
 
@@ -678,7 +708,7 @@ def main(page: ft.Page):
             alignment=ft.MainAxisAlignment.CENTER,
             spacing=12,
         ),
-        alignment=ft.alignment.center,
+        alignment=ft.Alignment(0, 0),
         padding=40,
         visible=bool(cfg.get("maintenance_mode")),
     )
@@ -699,14 +729,14 @@ def main(page: ft.Page):
             maint_view.visible = is_maint
             banner_text_ctrl.value = b_txt
             banner_box.visible = bool(b_txt)
-            banner_box.border = ft.border.all(1.5, new_accent)
+            banner_box.border = _border_all(1.5, new_accent)
             banner_box.shadow.color = new_accent
             title_text.color = new_accent
             code_field.border_color = new_accent
             status_text.color = new_accent
             prog_bar.color = new_accent
             start_btn.bgcolor = new_accent
-            main_card.border = ft.border.all(1.5, new_accent)
+            main_card.border = _border_all(1.5, new_accent)
             try:
                 page.update()
             except Exception:
