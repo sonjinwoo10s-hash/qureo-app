@@ -642,16 +642,14 @@ def main(page: ft.Page):
             start_btn.disabled = False
             page.update()
 
-    start_btn = ft.ElevatedButton(
-        "بدء الحل",
+    start_btn = ft.Container(
+        content=ft.Text("بدء الحل", color="#000000", size=16, weight=ft.FontWeight.BOLD),
         bgcolor=accent,
-        color="#000000",
         height=52,
         width=400,
-        style=ft.ButtonStyle(
-            shape=ft.RoundedRectangleBorder(radius=16),
-            elevation=12,
-        ),
+        border_radius=16,
+        alignment=ft.Alignment(0, 0),
+        shadow=ft.BoxShadow(blur_radius=14, color="#000000", offset=ft.Offset(0, 6)),
         on_click=lambda _: threading.Thread(target=worker, daemon=True).start(),
     )
 
