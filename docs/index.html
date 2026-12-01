@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>لوحة تحكم أكواد QUREO</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, sans-serif; }
+    body { margin: 0; background: #0d1117; color: #e6edf3; padding: 16px; }
+    .container { max-width: 850px; margin: auto; }
+    .card { background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+    h2, h3 { margin-top: 0; color: #58a6ff; }
+    input, button { padding: 10px 12px; border-radius: 8px; border: 1px solid #30363d; font-size: 15px; }
+    input { background: #0d1117; color: #fff; width: 100%; margin-bottom: 10px; }
+    button { background: #238636; color: #fff; border: none; cursor: pointer; font-weight: bold; }
+    .btn-blue { background: #1f6feb; }
+    .btn-warn { background: #9e6a03; }
+    .btn-red { background: #da3633; }
+    .btn-sm { padding: 6px 10px; font-size: 13px; margin: 2px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .row > * { flex: 1; min-width: 140px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+    th, td { border-bottom: 1px solid #30363d; padding: 10px 6px; text-align: center; }
+    .badge { padding: 3px 8px; border-radius: 6px; font-size: 12px; font-weight: bold; }
+    .on { background: #1a472a; color: #3fb950; }
+    .off { background: #490202; color: #f85149; }
+    .hidden { display: none; }
+    .code-txt { font-family: monospace; font-size: 15px; color: #ffd700; font-weight: bold; cursor: pointer; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div id="loginBox" class="card">
+    <h2>تسجيل دخول الأدمن</h2>
+    <input type="password" id="adminPass" placeholder="كلمة المرور" />
+    <button onclick="login()" style="width:100%">دخول</button>
+    <p id="loginErr" style="color:#f85149; margin-bottom:0;"></p>
+  </div>
+  <div id="panel" class="hidden">
+    <div class="card">
+      <h3>إنشاء كود جديد</h3>
+      <div class="row">
+        <input type="text" id="newCode" placeholder="الكود (سيبه فاضي للتوليد التلقائي)" />
+        <input type="number" id="newUses" value="6" min="1" placeholder="عدد الاستخدامات" />
+      </div>
+      <div class="row">
+        <button class="btn-blue" onclick="genRandom()">توليد عشوائي</button>
+        <button onclick="createCode()">حفظ الكود</button>
+      </div>
+    </div>
+    <div class="card" style="overflow-x:auto;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0;">الأكواد</h3>
+        <button class="btn-blue btn-sm" onclick="loadCodes()">تحديث ↻</button>
+      </div>
+      <table>
+        <thead><tr><th>الكود</th><th>الاستخدام</th><th>الجهاز</th><th>الحالة</th><th>تحكم</th></tr></thead>
+        <tbody id="codesBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+<script>
+  const SUPABASE_URL = "https://oagmpcytfstupyptdmsa.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_yEmDAPk0NZmPi-ZJCDik4w_4EddybsH";
+  let PASS = "";
+  async function rpc(payload) {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_manage_codes`, {
+      method: "POST",
+      headers: { "apikey": SUPABASE_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_password: PASS, ...payload })
+    });
+    return await res.json();
+  }
+  async function login() {
+    PASS = document.getElementById("adminPass").value.trim();
+    const res = await rpc({ p_action: "list" });
+    if (!res.ok) { document.getElementById("loginErr").innerText = res.error || "خطأ"; return; }
+    document.getElementById("loginBox").classList.add("hidden");
+    document.getElementById("panel").classList.remove("hidden");
+    renderTable(res.data);
+  }
+  async function loadCodes() { const res = await rpc({ p_action: "list" }); if (res.ok) renderTable(res.data); }
+  function genRandom() {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let s = "QR-";
+    for (let i = 0; i < 6; i++) s += chars[Math.floor(Math.random() * chars.length)];
+    document.getElementById("newCode").value = s;
+  }
+  async function createCode() {
+    let code = document.getElementById("newCode").value.trim();
+    if (!code) { genRandom(); code = document.getElementById("newCode").value; }
+    const uses = parseInt(document.getElementById("newUses").value) || 1;
+    const res = await rpc({ p_action: "create", p_code: code, p_max_uses: uses });
+    if (res.ok) { document.getElementById("newCode").value = ""; loadCodes(); }
+    else alert(res.error || "خطأ");
+  }
+  async function toggleCode(code, cur) { await rpc({ p_action: "toggle", p_code: code, p_is_active: !cur }); loadCodes(); }
+  async function addUses(code) {
+    const n = parseInt(prompt("تزود كام استخدام؟", "5"));
+    if (!n || n < 1) return;
+    await rpc({ p_action: "add_uses", p_code: code, p_max_uses: n }); loadCodes();
+  }
+  async function resetDevice(code) { if (confirm("فك ربط الجهاز؟")) { await rpc({ p_action: "reset_device", p_code: code }); loadCodes(); } }
+  async function delCode(code) { if (confirm("حذف الكود؟")) { await rpc({ p_action: "delete", p_code: code }); loadCodes(); } }
+  function renderTable(list) {
+    const tb = document.getElementById("codesBody");
+    if (!list || !list.length) { tb.innerHTML = `<tr><td colspan="5">مفيش أكواد لسه</td></tr>`; return; }
+    tb.innerHTML = list.map(c => `
+      <tr>
+        <td class="code-txt" onclick="navigator.clipboard.writeText('${c.code}')">${c.code}</td>
+        <td>${c.used_count} / ${c.max_uses}</td>
+        <td>${c.device_id ? "مربوط 📱" : "متاح"}</td>
+        <td><span class="badge ${c.is_active ? 'on' : 'off'}">${c.is_active ? 'شغال' : 'موقوف'}</span></td>
+        <td>
+          <button class="btn-sm btn-blue" onclick="addUses('${c.code}')">+رصيد</button>
+          <button class="btn-sm btn-warn" onclick="resetDevice('${c.code}')">فك جهاز</button>
+          <button class="btn-sm ${c.is_active ? 'btn-warn' : ''}" onclick="toggleCode('${c.code}', ${c.is_active})">${c.is_active ? 'إيقاف' : 'تشغيل'}</button>
+          <button class="btn-sm btn-red" onclick="delCode('${c.code}')">حذف</button>
+        </td>
+      </tr>`).join("");
+  }
+</script>
+</body>
+</html>

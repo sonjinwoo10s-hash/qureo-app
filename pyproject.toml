@@ -1,0 +1,13 @@
+[project]
+name = "qureo_eg"
+version = "1.0.0"
+description = "QUREO EG App"
+requires-python = ">=3.9"
+dependencies = [
+    "flet",
+    "requests",
+]
+
+[tool.flet]
+org = "com.mazen"
+product = "QUREO EG"
