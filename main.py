@@ -27,6 +27,28 @@ def supabase_rpc(fn_name, payload):
     return safe_json(r) or {"ok": False, "error": f"HTTP {r.status_code}"}
 
 
+def fetch_app_config():
+    try:
+        r = requests.get(
+            f"{SUPABASE_URL}/rest/v1/app_config?id=eq.1&select=*",
+            headers={
+                "apikey": SUPABASE_KEY,
+                "Authorization": f"Bearer {SUPABASE_KEY}",
+            },
+            timeout=10,
+        )
+        data = safe_json(r)
+        if isinstance(data, list) and data:
+            return data[0]
+    except Exception:
+        pass
+    return {
+        "maintenance_mode": False,
+        "banner_text": "",
+        "theme_color": "#00ff88",
+    }
+
+
 class QureoClient:
     BASE = "https://me-tp.qureo.education/api/study"
     LOGIN = "https://me-portal.qureo.education/oauth2/password-login"
@@ -458,11 +480,14 @@ class SPXClient:
 
 
 def main(page: ft.Page):
-    page.title = "QUREO EG"
+    page.title = "QUREO EG 3D"
     page.theme_mode = ft.ThemeMode.DARK
-    page.bgcolor = "#0d1117"
+    page.bgcolor = "#070b14"
     page.padding = 20
     page.scroll = ft.ScrollMode.AUTO
+
+    cfg = fetch_app_config()
+    accent = cfg.get("theme_color") or "#00ff88"
 
     device_id = page.client_storage.get("device_id")
     if not device_id:
@@ -471,13 +496,28 @@ def main(page: ft.Page):
 
     saved_code = page.client_storage.get("access_code") or ""
 
-    code_field = ft.TextField(label="كود التفعيل", value=saved_code, border_color="#58a6ff")
-    student_field = ft.TextField(label="Student ID", border_color="#30363d")
-    pass_field = ft.TextField(label="Password", password=True, can_reveal_password=True, border_color="#30363d")
+    # شريط الإشعارات القادم من موقع المطور
+    banner_text_ctrl = ft.Text(cfg.get("banner_text") or "", color="#ffffff", size=13, weight=ft.FontWeight.BOLD, text_align=ft.TextAlign.CENTER)
+    banner_box = ft.Container(
+        content=banner_text_ctrl,
+        padding=12,
+        border_radius=14,
+        bgcolor="#111827",
+        border=ft.border.all(1.5, accent),
+        shadow=ft.BoxShadow(blur_radius=18, spread_radius=1, color=accent, offset=ft.Offset(0, 4)),
+        visible=bool((cfg.get("banner_text") or "").strip()),
+        alignment=ft.alignment.center,
+    )
 
-    status_text = ft.Text("جاهز للتشغيل", color="#00FFFF", size=14, weight=ft.FontWeight.BOLD)
-    credit_text = ft.Text("", color="#FFD700", size=13)
-    prog_bar = ft.ProgressBar(value=0, color="#FF00FF", bgcolor="#30363d", visible=False)
+    title_text = ft.Text("QUREO EG", size=30, weight=ft.FontWeight.W_900, color=accent)
+    credit_text = ft.Text("", color="#FFD700", size=13, weight=ft.FontWeight.BOLD)
+
+    code_field = ft.TextField(label="كود التفعيل", value=saved_code, border_color=accent, border_radius=14, bgcolor="#0f172a")
+    student_field = ft.TextField(label="Student ID", border_color="#334155", border_radius=14, bgcolor="#0f172a")
+    pass_field = ft.TextField(label="Password", password=True, can_reveal_password=True, border_color="#334155", border_radius=14, bgcolor="#0f172a")
+
+    status_text = ft.Text("جاهز للتشغيل", color=accent, size=14, weight=ft.FontWeight.BOLD)
+    prog_bar = ft.ProgressBar(value=0, color=accent, bgcolor="#1e293b", visible=False)
     log_col = ft.Column(spacing=4)
 
     def add_log(msg, color="#e6edf3"):
@@ -574,30 +614,105 @@ def main(page: ft.Page):
 
     start_btn = ft.ElevatedButton(
         "بدء الحل",
-        bgcolor="#238636",
-        color="#ffffff",
-        height=48,
+        bgcolor=accent,
+        color="#000000",
+        height=52,
         width=400,
+        style=ft.ButtonStyle(
+            shape=ft.RoundedRectangleBorder(radius=16),
+            elevation=12,
+        ),
         on_click=lambda _: threading.Thread(target=worker, daemon=True).start(),
     )
 
-    page.add(
-        ft.Column(
+    # الكارت المجسّم 3D
+    main_card = ft.Container(
+        content=ft.Column(
             [
-                ft.Text("QUREO EG", size=28, weight=ft.FontWeight.BOLD, color="#00FFFF"),
+                title_text,
                 credit_text,
                 code_field,
                 student_field,
                 pass_field,
                 start_btn,
-                ft.Divider(color="#30363d"),
-                status_text,
-                prog_bar,
-                ft.Container(content=log_col, padding=10, bgcolor="#161b22", border_radius=8),
             ],
-            spacing=12,
-        )
+            spacing=14,
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+        ),
+        padding=22,
+        border_radius=24,
+        gradient=ft.LinearGradient(
+            begin=ft.alignment.top_left,
+            end=ft.alignment.bottom_right,
+            colors=["#1e293b", "#0f172a"],
+        ),
+        border=ft.border.all(1.5, accent),
+        shadow=ft.BoxShadow(
+            blur_radius=28,
+            spread_radius=2,
+            color="#000000",
+            offset=ft.Offset(0, 12),
+        ),
     )
+
+    log_card = ft.Container(
+        content=ft.Column([status_text, prog_bar, log_col], spacing=10),
+        padding=16,
+        border_radius=18,
+        bgcolor="#0f172a",
+        border=ft.border.all(1, "#1e293b"),
+        shadow=ft.BoxShadow(blur_radius=16, color="#000000", offset=ft.Offset(0, 8)),
+    )
+
+    app_view = ft.Column([banner_box, main_card, log_card], spacing=16)
+
+    # شاشة الصيانة
+    maint_view = ft.Container(
+        content=ft.Column(
+            [
+                ft.Text("🛠️", size=54),
+                ft.Text("التطبيق في وضع الصيانة", size=24, weight=ft.FontWeight.BOLD, color="#ff3b3b"),
+                ft.Text("نقوم حالياً بتحديثات سريعة، سنعود للعمل خلال دقائق.", color="#94a3b8", text_align=ft.TextAlign.CENTER),
+            ],
+            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            alignment=ft.MainAxisAlignment.CENTER,
+            spacing=12,
+        ),
+        alignment=ft.alignment.center,
+        padding=40,
+        visible=bool(cfg.get("maintenance_mode")),
+    )
+
+    app_view.visible = not bool(cfg.get("maintenance_mode"))
+    page.add(app_view, maint_view)
+
+    # مزامنة تلقائية مع موقع المطور كل 8 ثواني
+    def sync_loop():
+        while True:
+            time.sleep(8)
+            new_cfg = fetch_app_config()
+            new_accent = new_cfg.get("theme_color") or "#00ff88"
+            is_maint = bool(new_cfg.get("maintenance_mode"))
+            b_txt = (new_cfg.get("banner_text") or "").strip()
+
+            app_view.visible = not is_maint
+            maint_view.visible = is_maint
+            banner_text_ctrl.value = b_txt
+            banner_box.visible = bool(b_txt)
+            banner_box.border = ft.border.all(1.5, new_accent)
+            banner_box.shadow.color = new_accent
+            title_text.color = new_accent
+            code_field.border_color = new_accent
+            status_text.color = new_accent
+            prog_bar.color = new_accent
+            start_btn.bgcolor = new_accent
+            main_card.border = ft.border.all(1.5, new_accent)
+            try:
+                page.update()
+            except Exception:
+                break
+
+    threading.Thread(target=sync_loop, daemon=True).start()
 
 
 ft.app(main)
