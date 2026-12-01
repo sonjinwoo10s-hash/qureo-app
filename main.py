@@ -715,4 +715,4 @@ def main(page: ft.Page):
     threading.Thread(target=sync_loop, daemon=True).start()
 
 
-ft.app(main)
+ft.run(main)
