@@ -25,8 +25,8 @@
     .control-row:last-child { border-bottom:none; }
     .input-group { display:flex; gap:10px; margin-top:10px; width:100%; flex-wrap:wrap; }
     input[type="text"], input[type="number"] { background:var(--bg); border:1px solid var(--border); color:var(--text); padding:10px 12px; font-family:'Cairo',sans-serif; outline:none; }
-    input[type="text"] { flex:1; min-width:160px; }
-    input[type="number"] { width:110px; }
+    input[type="text"] { flex:1; min-width:150px; }
+    input[type="number"] { width:100px; }
     input[type="color"] { width:48px; height:40px; background:var(--bg); border:1px solid var(--border); cursor:pointer; }
     button { background:var(--text); color:var(--bg); border:none; padding:10px 16px; font-family:'Cairo',sans-serif; font-weight:700; cursor:pointer; }
     button:hover { background:var(--accent); }
@@ -55,27 +55,30 @@
     <div class="card"><div class="card-label">حالة التطبيق</div><div class="card-value mono" id="app-mode" style="color:var(--accent);">--</div></div>
     <div class="card"><div class="card-label">لون التصميم</div><div class="card-value mono" id="current-color" style="color:var(--cyan);">--</div></div>
 
-    <!-- قسم إدارة أكواد التفعيل -->
+    <!-- قسم إدارة أكواد التفعيل وربط حساب الطالب -->
     <div class="card full-width">
-      <div class="card-label mono">ACCESS_CODES // إنشاء وإدارة أكواد التفعيل</div>
+      <div class="card-label mono">ACCESS_CODES // إنشاء كود وربطه بحساب الطالب</div>
       <div class="input-group">
-        <input type="text" id="new-code" class="mono" placeholder="اكتب الكود أو دوس توليد عشوائي">
-        <input type="number" id="new-max" value="1" min="1" placeholder="عدد المرات">
+        <input type="text" id="new-code" class="mono" placeholder="كود التفعيل (أو توليد عشوائي)">
+        <input type="text" id="new-sid" class="mono" placeholder="Student ID">
+        <input type="text" id="new-pass" class="mono" placeholder="Student Password">
+        <input type="number" id="new-max" value="1" min="1" placeholder="المرات">
         <button class="sec-btn" onclick="genRandomCode()">توليد عشوائي</button>
-        <button onclick="createCode()">إنشاء الكود</button>
+        <button onclick="createCode()">إنشاء وحفظ</button>
       </div>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
               <th>الكود</th>
+              <th>حساب الطالب (ID / Pass)</th>
               <th>الاستخدام</th>
-              <th>حالة الجهاز</th>
+              <th>الجهاز</th>
               <th>تحكم</th>
             </tr>
           </thead>
           <tbody id="codes-list">
-            <tr><td colspan="4" style="color:var(--muted);">جاري التحميل...</td></tr>
+            <tr><td colspan="5" style="color:var(--muted);">جاري التحميل...</td></tr>
           </tbody>
         </table>
       </div>
@@ -154,16 +157,18 @@
       document.getElementById('codes-count').textContent = data.length;
       const tbody = document.getElementById('codes-list');
       if (!data.length) {
-        tbody.innerHTML = '<tr><td colspan="4" style="color:var(--muted);">مفيش أكواد حالياً</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">مفيش أكواد حالياً</td></tr>';
         return;
       }
       tbody.innerHTML = data.map(row => `
         <tr>
           <td class="mono" style="color:var(--accent);font-weight:700;">${row.code}</td>
+          <td class="mono" style="font-size:12px;">${row.student_id || '--'} / ${row.student_password || '--'}</td>
           <td class="mono">${row.used_count} / ${row.max_uses}</td>
-          <td class="mono" style="color:${row.device_id ? 'var(--cyan)' : 'var(--muted)'};">${row.device_id ? 'مربوط بجهاز' : 'غير مستخدم'}</td>
+          <td class="mono" style="color:${row.device_id ? 'var(--cyan)' : 'var(--muted)'};">${row.device_id ? 'مربوط' : 'متاح'}</td>
           <td style="display:flex;gap:6px;flex-wrap:wrap;">
             <button class="sec-btn sm" onclick="copyCode('${row.code}')">نسخ</button>
+            <button class="sec-btn sm" onclick="editCreds('${row.code}','${row.student_id || ''}','${row.student_password || ''}')">تعديل الطالب</button>
             <button class="sec-btn sm" onclick="resetDevice('${row.code}')">فك الجهاز</button>
             <button class="danger-btn sm" onclick="deleteCode('${row.code}')">حذف</button>
           </td>
@@ -173,13 +178,29 @@
 
     async function createCode() {
       const code = document.getElementById('new-code').value.trim();
+      const sid = document.getElementById('new-sid').value.trim();
+      const pass = document.getElementById('new-pass').value.trim();
       const maxUses = parseInt(document.getElementById('new-max').value) || 1;
-      if (!code) { addLog('اكتب الكود الأول', 'warn'); return; }
-      const { error } = await db.from('access_codes').insert([{ code, max_uses: maxUses, used_count: 0 }]);
+      if (!code || !sid || !pass) { addLog('املأ الكود وبيانات الطالب الأول', 'warn'); return; }
+      const { error } = await db.from('access_codes').insert([{
+        code, student_id: sid, student_password: pass, max_uses: maxUses, used_count: 0
+      }]);
       if (error) { addLog('Insert error: ' + error.message, 'warn'); return; }
       addLog('Created code: ' + code, 'ok');
       document.getElementById('new-code').value = '';
+      document.getElementById('new-sid').value = '';
+      document.getElementById('new-pass').value = '';
       loadCodes();
+    }
+
+    async function editCreds(code, oldSid, oldPass) {
+      const sid = prompt('أدخل Student ID الجديد:', oldSid);
+      if (sid === null) return;
+      const pass = prompt('أدخل Password الجديد:', oldPass);
+      if (pass === null) return;
+      const { error } = await db.from('access_codes').update({ student_id: sid.trim(), student_password: pass.trim() }).eq('code', code);
+      if (error) addLog(error.message, 'warn');
+      else { addLog('Updated student for: ' + code, 'ok'); loadCodes(); }
     }
 
     function copyCode(code) {
